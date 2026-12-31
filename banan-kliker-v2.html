@@ -1,0 +1,909 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Фруктовый путь</title>
+<style>
+  :root {
+    --bg1: #1b1033;
+    --bg2: #0d2a3a;
+    --card: rgba(255, 255, 255, 0.07);
+    --accent: #ffd166;
+    --accent2: #06d6a0;
+    --text: #f4f4f8;
+    --muted: #9aa0b4;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    color: var(--text);
+    background: radial-gradient(circle at top, var(--bg1), var(--bg2) 70%);
+    display: flex;
+    justify-content: center;
+    padding: 20px;
+  }
+  .app {
+    width: min(100%, 420px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+  }
+  h1 {
+    margin: 4px 0 0;
+    font-size: 22px;
+    letter-spacing: 0.5px;
+  }
+  .stage-card {
+    width: 100%;
+    background: var(--card);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 16px;
+    padding: 14px 16px;
+    text-align: center;
+  }
+  .stage-name { font-size: 18px; font-weight: 600; }
+  .stage-count { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .progress {
+    height: 10px;
+    background: rgba(255,255,255,0.1);
+    border-radius: 999px;
+    margin-top: 10px;
+    overflow: hidden;
+  }
+  .progress-bar {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, var(--accent2), var(--accent));
+    border-radius: 999px;
+    transition: width 0.3s;
+  }
+  .progress-text { color: var(--muted); font-size: 12px; margin-top: 6px; }
+
+  .stats {
+    display: flex;
+    gap: 10px;
+    width: 100%;
+  }
+  .stat {
+    flex: 1;
+    background: var(--card);
+    border-radius: 12px;
+    padding: 10px;
+    text-align: center;
+  }
+  .stat .label { color: var(--muted); font-size: 12px; }
+  .stat .value { font-size: 20px; font-weight: 700; margin-top: 2px; }
+
+  #stage {
+    position: relative;
+    width: 220px;
+    height: 220px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 6px 0;
+  }
+  #fruit {
+    font-size: 150px;
+    line-height: 1;
+    cursor: pointer;
+    user-select: none;
+    transition: transform 0.08s;
+    filter: drop-shadow(0 10px 20px rgba(0,0,0,0.35));
+  }
+  #fruit:active { transform: scale(0.9) rotate(-4deg); }
+  #stage::before {
+    content: "";
+    position: absolute;
+    width: 200px;
+    height: 200px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255,209,102,0.25), transparent 70%);
+    animation: pulse 2.4s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { transform: scale(1); opacity: 0.7; }
+    50% { transform: scale(1.08); opacity: 1; }
+  }
+  .pop {
+    position: absolute;
+    font-weight: 700;
+    color: var(--accent);
+    pointer-events: none;
+    animation: rise 0.8s ease-out forwards;
+  }
+  @keyframes rise {
+    from { transform: translateY(0); opacity: 1; }
+    to { transform: translateY(-60px); opacity: 0; }
+  }
+
+  .shop {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .upgrade {
+    width: 100%;
+    background: var(--card);
+    border: 1px solid rgba(255,255,255,0.1);
+    color: var(--text);
+    padding: 12px 14px;
+    border-radius: 12px;
+    font-size: 14px;
+    cursor: pointer;
+    text-align: left;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    transition: background 0.15s;
+  }
+  .upgrade:hover:not(:disabled) { background: rgba(255,255,255,0.13); }
+  .upgrade:disabled { opacity: 0.4; cursor: default; }
+  .upgrade .cost { color: var(--accent); font-weight: 700; }
+  .upgrade small { display: block; color: var(--muted); font-size: 12px; }
+
+  #shopBtn {
+    width: 100%;
+    background: linear-gradient(90deg, var(--accent2), var(--accent));
+    color: #111;
+    border: none;
+    padding: 12px;
+    border-radius: 12px;
+    font-weight: 700;
+    font-size: 15px;
+    cursor: pointer;
+  }
+  #shopModal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.6);
+    z-index: 30;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    box-sizing: border-box;
+  }
+  #shopModal .box {
+    background: #1b1033;
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 16px;
+    padding: 18px;
+    width: min(92vw, 380px);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  #shopModal h2 { margin: 0; font-size: 18px; }
+  .shop-item {
+    background: var(--card);
+    border-radius: 12px;
+    padding: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+  }
+  .shop-item small { display: block; color: var(--muted); font-size: 12px; margin-top: 3px; }
+  .shop-item button {
+    background: var(--accent2);
+    color: #111;
+    border: none;
+    padding: 9px 12px;
+    border-radius: 8px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .shop-item button:disabled { background: #444; color: #999; cursor: default; }
+  .tabs { display: flex; gap: 6px; }
+  .tab {
+    flex: 1;
+    background: var(--card);
+    color: var(--muted);
+    border: 1px solid rgba(255,255,255,0.1);
+    padding: 9px;
+    border-radius: 10px;
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .tab.active {
+    background: rgba(6, 214, 160, 0.18);
+    color: var(--accent2);
+    border-color: var(--accent2);
+  }
+  .spark {
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    pointer-events: none;
+    animation: burst 0.8s ease-out forwards;
+  }
+  @keyframes burst {
+    from { transform: translate(0, 0) scale(1); opacity: 1; }
+    to { transform: translate(var(--dx), var(--dy)) scale(0.2); opacity: 0; }
+  }
+  .bubble {
+    position: fixed;
+    bottom: -60px;
+    pointer-events: none;
+    z-index: -1;
+    opacity: 0.25;
+    animation: drift linear infinite;
+  }
+  @keyframes drift {
+    to { transform: translateY(-110vh) rotate(360deg); }
+  }
+  .brain {
+    position: fixed;
+    z-index: 15;
+    width: 96px;
+    text-align: center;
+    cursor: pointer;
+    user-select: none;
+    animation: wobble 0.6s ease-in-out infinite alternate;
+  }
+  .brain .b-emoji { font-size: 48px; line-height: 1; filter: drop-shadow(0 6px 10px rgba(0,0,0,0.4)); }
+  .brain .b-name {
+    margin-top: 4px;
+    font-size: 12px;
+    font-weight: 700;
+    background: rgba(0,0,0,0.55);
+    border-radius: 8px;
+    padding: 3px 6px;
+    white-space: nowrap;
+  }
+  .brain:active { transform: scale(0.85); }
+  @keyframes wobble {
+    from { transform: rotate(-6deg); }
+    to { transform: rotate(6deg); }
+  }
+  #hamster {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 16;
+    cursor: pointer;
+    text-align: center;
+    user-select: none;
+    animation: hamPop 0.3s ease-out;
+    width: 220px;
+  }
+  #hamster svg { filter: drop-shadow(0 10px 18px rgba(0,0,0,0.45)); }
+  #hamster .h-text {
+    background: #ef476f;
+    color: #fff;
+    font-weight: 700;
+    font-size: 14px;
+    border-radius: 10px;
+    padding: 8px 10px;
+    margin-top: 6px;
+    line-height: 1.3;
+  }
+  #hamster .h-timer {
+    height: 6px;
+    background: #ffd166;
+    border-radius: 4px;
+    margin-top: 8px;
+    transform-origin: left center;
+    animation: shrink linear forwards;
+  }
+  @keyframes shrink {
+    from { transform: scaleX(1); }
+    to { transform: scaleX(0); }
+  }
+  @keyframes hamPop {
+    from { transform: translate(-50%, -50%) scale(0.3); }
+    to { transform: translate(-50%, -50%) scale(1); }
+  }
+  #wear { font-size: 26px; min-height: 30px; letter-spacing: 4px; }
+  #closeShop {
+    background: rgba(255,255,255,0.1);
+    color: var(--text);
+    border: none;
+    padding: 10px;
+    border-radius: 10px;
+    cursor: pointer;
+  }
+  #msg {
+    min-height: 22px;
+    color: var(--accent2);
+    font-weight: 600;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>🍌 Фруктовый путь</h1>
+
+  <div class="stage-card">
+    <div class="stage-name" id="stageName">Банан</div>
+    <div class="stage-count" id="stageCount"></div>
+    <div class="progress"><div class="progress-bar" id="progressBar"></div></div>
+    <div class="progress-text" id="progressText"></div>
+  </div>
+
+  <div id="wear"></div>
+  <div id="stage">
+    <div id="fruit">🍌</div>
+  </div>
+
+  <div class="stats">
+    <div class="stat">
+      <div class="label">Очки</div>
+      <div class="value" id="score">0</div>
+    </div>
+    <div class="stat">
+      <div class="label">За клик</div>
+      <div class="value" id="perClick">1</div>
+    </div>
+    <div class="stat">
+      <div class="label">В секунду</div>
+      <div class="value" id="perSec">0</div>
+    </div>
+  </div>
+
+  <div class="shop">
+    <button class="upgrade" id="upClick">
+      <span>Сильнее клик<small>+1 за клик</small></span>
+      <span class="cost" id="costClick">15</span>
+    </button>
+    <button class="upgrade" id="upAuto">
+      <span>Помощник<small>+1 очко в секунду</small></span>
+      <span class="cost" id="costAuto">50</span>
+    </button>
+  </div>
+
+  <button id="shopBtn">🛒 Магазин</button>
+
+  <div id="msg"></div>
+</div>
+
+<div id="shopModal">
+  <div class="box">
+    <h2>Магазин</h2>
+    <div id="shopItems"></div>
+    <button id="closeShop">Закрыть</button>
+  </div>
+</div>
+
+<script>
+// Стадии: открываются автоматически, когда всего набрано нужное количество очков
+const STAGES = [
+  { name: 'Банан',          emoji: '🍌', need: 0,        bonus: 0 },
+  { name: 'Зелёное яблоко', emoji: '🍏', need: 150,      bonus: 2 },
+  { name: 'Яблоко',         emoji: '🍎', need: 500,      bonus: 3 },
+  { name: 'Груша',          emoji: '🍐', need: 1500,     bonus: 5 },
+  { name: 'Апельсин',       emoji: '🍊', need: 4000,     bonus: 8 },
+  { name: 'Арбуз',          emoji: '🍉', need: 10000,    bonus: 12 },
+  { name: 'Ананас',         emoji: '🍍', need: 25000,    bonus: 18 },
+  { name: 'Манго',          emoji: '🥭', need: 60000,    bonus: 25 },
+  { name: 'Виноград',       emoji: '🍇', need: 150000,   bonus: 35 },
+  { name: 'Клубника',       emoji: '🍓', need: 400000,   bonus: 50 },
+  { name: 'Персик',         emoji: '🍑', need: 1000000,  bonus: 70 },
+  { name: 'Кокос',          emoji: '🥥', need: 2500000,  bonus: 100 },
+  { name: 'Дынное чудо',    emoji: '🍈', need: 6000000,  bonus: 140 },
+  { name: 'Золотой фрукт',  emoji: '✨', need: 15000000, bonus: 200 }
+];
+
+let score = 0;        // текущие очки (можно тратить)
+let totalEarned = 0;  // всего заработано (для стадий)
+let perClick = 1;
+let perSec = 0;
+let stage = 0;
+let costClick = 15;
+let costAuto = 50;
+
+const $ = (id) => document.getElementById(id);
+
+function fmt(n) {
+  n = Math.floor(n);
+  if (n >= 1e6) return (n / 1e6).toFixed(2) + ' млн';
+  if (n >= 1e4) return (n / 1e3).toFixed(1) + ' тыс';
+  return n.toLocaleString('ru-RU');
+}
+
+function earn(amount) {
+  score += amount;
+  totalEarned += amount;
+  checkStage();
+}
+
+function checkStage() {
+  let changed = false;
+  while (STAGES[stage + 1] && totalEarned >= STAGES[stage + 1].need) {
+    stage++;
+    perClick += STAGES[stage].bonus;
+    changed = true;
+    burst(24);
+    $('msg').textContent = `Новая стадия: ${STAGES[stage].name} ${STAGES[stage].emoji}!`;
+  }
+  if (changed) update();
+}
+
+function update() {
+  const st = STAGES[stage];
+  const next = STAGES[stage + 1];
+
+  $('fruit').textContent = st.emoji;
+  $('wear').textContent = UPGRADES.filter(u => bought[u.id]).map(u => u.emoji).join(' ');
+  $('stageName').textContent = st.name;
+  $('stageCount').textContent = `Стадия ${stage + 1} из ${STAGES.length}`;
+
+  if (next) {
+    const from = st.need;
+    const span = next.need - from;
+    const pct = Math.min(100, ((totalEarned - from) / span) * 100);
+    $('progressBar').style.width = pct + '%';
+    $('progressText').textContent = `До «${next.name}»: ${fmt(next.need - totalEarned)} очков`;
+  } else {
+    $('progressBar').style.width = '100%';
+    $('progressText').textContent = 'Все стадии пройдены!';
+  }
+
+  $('score').textContent = fmt(score);
+  $('perClick').textContent = perClick;
+  $('perSec').textContent = perSec;
+  $('costClick').textContent = fmt(costClick);
+  $('costAuto').textContent = fmt(costAuto);
+  $('upClick').disabled = score < costClick;
+  $('upAuto').disabled = score < costAuto;
+}
+
+function floatText(x, y, text) {
+  const el = document.createElement('div');
+  el.className = 'pop';
+  el.textContent = text;
+  el.style.left = x + 'px';
+  el.style.top = y + 'px';
+  $('stage').appendChild(el);
+  setTimeout(() => el.remove(), 800);
+}
+
+$('fruit').onclick = (e) => {
+  earn(clickPower());
+  $('fruit').animate(
+    [{ transform: 'scale(0.9)' }, { transform: 'scale(1.06)' }, { transform: 'scale(1)' }],
+    { duration: 220, easing: 'ease-out' }
+  );
+  const rect = $('stage').getBoundingClientRect();
+  floatText(e.clientX - rect.left - 10, e.clientY - rect.top - 20, '+' + clickPower());
+  update();
+};
+
+$('upClick').onclick = () => {
+  if (score < costClick) return;
+  score -= costClick;
+  perClick += 1;
+  costClick = Math.floor(costClick * 1.6);
+  update();
+};
+
+$('upAuto').onclick = () => {
+  if (score < costAuto) return;
+  score -= costAuto;
+  perSec += 1;
+  costAuto = Math.floor(costAuto * 1.7);
+  update();
+};
+
+// Автокликер: тапает сам, раз в несколько секунд, сила = за клик
+const AUTO_MAX = 9;
+let autoOwned = false;
+let autoLevel = 0;
+let autoCost = 300;
+let autoUpCost = 400;
+let autoAcc = 0;
+
+// Уровень 1 — каждые 5 сек, каждый уровень сокращает на 0.5 сек, минимум 1 сек
+function autoInterval() {
+  return Math.max(1, 5 - (autoLevel - 1) * 0.5);
+}
+
+// Вкладки магазина и улучшения для фрукта
+let shopTab = 'auto';
+const UPGRADES = [
+  { id: 'crown',   emoji: '👑', name: 'Корона',  desc: '+5 за клик',   cost: 800,    add: 5 },
+  { id: 'glasses', emoji: '🕶️', name: 'Очки',    desc: '+10 за клик',  cost: 3000,   add: 10 },
+  { id: 'gloves',  emoji: '🥊', name: 'Перчатки', desc: '+25 за клик', cost: 15000,  add: 25 },
+  { id: 'rocket',  emoji: '🚀', name: 'Ракета',  desc: '+100 за клик', cost: 100000, add: 100 }
+];
+const bought = {};
+
+function buildShop() {
+  $('shopItems').innerHTML = `
+    <div class="tabs">
+      <button class="tab" data-tab="auto">Автокликер</button>
+      <button class="tab" data-tab="up">Улучшения</button>
+      <button class="tab" data-tab="boost">Бусты</button>
+    </div>
+    <div id="tabBody"></div>`;
+  document.querySelectorAll('.tab').forEach(b => {
+    b.onclick = () => {
+      shopTab = b.dataset.tab;
+      buildShop();
+    };
+  });
+  renderTab();
+}
+
+function renderTab() {
+  document.querySelectorAll('.tab').forEach(b => {
+    b.classList.toggle('active', b.dataset.tab === shopTab);
+  });
+  const body = $('tabBody');
+
+  if (shopTab === 'auto') {
+    body.innerHTML = `
+      <div class="shop-item">
+        <div>
+          <b>Автокликер</b>
+          <small id="autoInfo"></small>
+        </div>
+        <button id="autoBtn"></button>
+      </div>`;
+    $('autoBtn').onclick = () => {
+      if (!autoOwned) {
+        if (score >= autoCost) {
+          score -= autoCost;
+          autoOwned = true;
+          autoLevel = 1;
+          autoAcc = 0;
+          $('msg').textContent = 'Автокликер куплен!';
+        }
+      } else if (autoLevel < AUTO_MAX && score >= autoUpCost) {
+        score -= autoUpCost;
+        autoLevel++;
+        autoUpCost = Math.floor(autoUpCost * 1.8);
+        $('msg').textContent = `Автокликер: уровень ${autoLevel}`;
+      }
+      update();
+      refreshShop();
+    };
+  } else if (shopTab === 'boost') {
+    renderBoosts(body);
+  } else {
+    body.innerHTML = UPGRADES.map(u => `
+      <div class="shop-item">
+        <div>
+          <b>${u.emoji} ${u.name}</b>
+          <small>${u.desc}</small>
+        </div>
+        <button data-up="${u.id}"></button>
+      </div>`).join('');
+    body.querySelectorAll('button[data-up]').forEach(b => {
+      b.onclick = () => buyUpgrade(b.dataset.up);
+    });
+  }
+  refreshShop();
+}
+
+// Бусты
+let boostUntil = 0;   // до какого момента действует двойной клик
+let petBought = false;
+
+// Сила клика с учётом буста
+function clickPower() {
+  return Date.now() < boostUntil ? perClick * 2 : perClick;
+}
+
+function renderBoosts(body) {
+  body.innerHTML = `
+    <div class="shop-item">
+      <div>
+        <b>⚡ Двойной клик</b>
+        <small>×2 за клик на 30 сек, можно повторять</small>
+      </div>
+      <button id="boostDouble"></button>
+    </div>
+    <div class="shop-item">
+      <div>
+        <b>🐵 Обезьянка-помощник</b>
+        <small>+3 очка в секунду, покупается один раз</small>
+      </div>
+      <button id="boostPet"></button>
+    </div>`;
+  $('boostDouble').onclick = () => {
+    if (Date.now() < boostUntil || score < 1500) return;
+    score -= 1500;
+    boostUntil = Date.now() + 30000;
+    $('msg').textContent = 'Двойной клик на 30 секунд!';
+    update();
+    refreshShop();
+  };
+  $('boostPet').onclick = () => {
+    if (petBought || score < 6000) return;
+    score -= 6000;
+    petBought = true;
+    perSec += 3;
+    $('msg').textContent = 'Обезьянка присоединилась! +3 в секунду';
+    update();
+    refreshShop();
+  };
+  refreshBoosts();
+}
+
+function refreshBoosts() {
+  const d = $('boostDouble');
+  const p = $('boostPet');
+  if (!d || !p) return;
+  const active = Date.now() < boostUntil;
+  d.textContent = active ? `Активно · ${Math.ceil((boostUntil - Date.now()) / 1000)} с` : 'Купить · ' + fmt(1500);
+  d.disabled = active || score < 1500;
+  p.textContent = petBought ? '✓ Куплено' : 'Купить · ' + fmt(6000);
+  p.disabled = petBought || score < 6000;
+}
+
+function buyUpgrade(id) {
+  const u = UPGRADES.find(x => x.id === id);
+  if (!u || bought[id] || score < u.cost) return;
+  score -= u.cost;
+  bought[id] = true;
+  perClick += u.add;
+  $('msg').textContent = `Куплено: ${u.name} (${u.desc})`;
+  update();
+  refreshShop();
+}
+
+function refreshShop() {
+  if (shopTab === 'auto') {
+    if (!$('autoBtn')) return;
+    if (!autoOwned) {
+      $('autoInfo').textContent = 'Тапает сам каждые 5 сек';
+      $('autoBtn').textContent = 'Купить · ' + fmt(autoCost);
+      $('autoBtn').disabled = score < autoCost;
+    } else if (autoLevel >= AUTO_MAX) {
+      $('autoInfo').textContent = `Уровень ${autoLevel} из ${AUTO_MAX} · тап каждые ${autoInterval().toFixed(1)} сек`;
+      $('autoBtn').textContent = 'Максимум';
+      $('autoBtn').disabled = true;
+    } else {
+      $('autoInfo').textContent = `Уровень ${autoLevel} из ${AUTO_MAX} · тап каждые ${autoInterval().toFixed(1)} сек`;
+      $('autoBtn').textContent = 'Улучшить · ' + fmt(autoUpCost);
+      $('autoBtn').disabled = score < autoUpCost;
+    }
+  } else if (shopTab === 'boost') {
+    refreshBoosts();
+  } else {
+    UPGRADES.forEach(u => {
+      const b = document.querySelector(`button[data-up="${u.id}"]`);
+      if (!b) return;
+      if (bought[u.id]) {
+        b.textContent = '✓ Куплено';
+        b.disabled = true;
+      } else {
+        b.textContent = fmt(u.cost);
+        b.disabled = score < u.cost;
+      }
+    });
+  }
+}
+
+$('shopBtn').onclick = () => {
+  buildShop();
+  $('shopModal').style.display = 'flex';
+};
+
+$('closeShop').onclick = () => {
+  $('shopModal').style.display = 'none';
+};
+
+// Разлетающиеся искры из центра фрукта (при смене стадии)
+function burst(count = 16) {
+  const stageEl = $('stage');
+  const cx = stageEl.clientWidth / 2;
+  const cy = stageEl.clientHeight / 2;
+  const colors = ['#ffd166', '#06d6a0', '#ef476f', '#118ab2'];
+  for (let i = 0; i < count; i++) {
+    const p = document.createElement('div');
+    p.className = 'spark';
+    const ang = Math.random() * Math.PI * 2;
+    const dist = 60 + Math.random() * 90;
+    p.style.left = cx + 'px';
+    p.style.top = cy + 'px';
+    p.style.setProperty('--dx', Math.cos(ang) * dist + 'px');
+    p.style.setProperty('--dy', Math.sin(ang) * dist + 'px');
+    p.style.background = colors[i % colors.length];
+    stageEl.appendChild(p);
+    setTimeout(() => p.remove(), 900);
+  }
+}
+
+// Фоновые фрукты, медленно плывущие вверх
+const BUBBLE_EMOJI = ['🍌', '🍎', '🍇', '🍓', '✨', '⭐', '🍉'];
+for (let i = 0; i < 14; i++) {
+  const b = document.createElement('div');
+  b.className = 'bubble';
+  b.textContent = BUBBLE_EMOJI[i % BUBBLE_EMOJI.length];
+  b.style.left = Math.random() * 100 + 'vw';
+  b.style.fontSize = 16 + Math.random() * 16 + 'px';
+  b.style.animationDuration = 14 + Math.random() * 12 + 's';
+  b.style.animationDelay = -Math.random() * 20 + 's';
+  document.body.appendChild(b);
+}
+
+// Брейн-рот персонажи: появляются каждые 10 секунд, поймать можно за 1000 очков
+const BRAINROTS = [
+  {
+    name: 'Тун-тун сахур',
+    svg: `
+    <svg viewBox="0 0 100 100" width="90" height="90">
+      <defs>
+        <linearGradient id="wood" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#c58a4a"/>
+          <stop offset="1" stop-color="#7a4a22"/>
+        </linearGradient>
+      </defs>
+      <!-- бревно -->
+      <rect x="26" y="14" width="48" height="74" rx="22" fill="url(#wood)" stroke="#4a2c12" stroke-width="2.5"/>
+      <ellipse cx="50" cy="16" rx="24" ry="6" fill="#e1b07a" stroke="#4a2c12" stroke-width="2"/>
+      <ellipse cx="50" cy="16" rx="14" ry="3.5" fill="none" stroke="#9a6532" stroke-width="1.5"/>
+      <ellipse cx="50" cy="16" rx="6" ry="1.6" fill="none" stroke="#9a6532" stroke-width="1.2"/>
+      <!-- глаза -->
+      <circle cx="41" cy="44" r="7" fill="#fff" stroke="#222" stroke-width="2"/>
+      <circle cx="59" cy="44" r="7" fill="#fff" stroke="#222" stroke-width="2"/>
+      <circle cx="42.5" cy="45" r="3" fill="#111"/>
+      <circle cx="60.5" cy="45" r="3" fill="#111"/>
+      <!-- рот -->
+      <path d="M40 62 Q50 72 60 62" fill="#5a1a1a" stroke="#222" stroke-width="2"/>
+      <path d="M44 65 Q50 68 56 65" fill="#fff"/>
+      <!-- бита -->
+      <rect x="74" y="30" width="7" height="46" rx="3" fill="#e8c28e" stroke="#4a2c12" stroke-width="2" transform="rotate(20 77 53)"/>
+      <!-- ручки -->
+      <line x1="26" y1="60" x2="14" y2="52" stroke="#4a2c12" stroke-width="4" stroke-linecap="round"/>
+      <line x1="74" y1="60" x2="84" y2="54" stroke="#4a2c12" stroke-width="4" stroke-linecap="round"/>
+    </svg>`
+  },
+  {
+    name: 'Бамбарьиля-крокодиля',
+    svg: `
+    <svg viewBox="0 0 120 100" width="96" height="90">
+      <defs>
+        <linearGradient id="croc" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#5fd17a"/>
+          <stop offset="1" stop-color="#2a8c4a"/>
+        </linearGradient>
+      </defs>
+      <!-- хвост -->
+      <path d="M14 62 Q2 50 10 40 Q22 52 32 60 Z" fill="#2a8c4a" stroke="#14462a" stroke-width="2"/>
+      <!-- тело -->
+      <path d="M30 52 Q30 34 60 34 Q96 34 100 52 Q102 66 88 70 L40 72 Q28 70 30 52 Z" fill="url(#croc)" stroke="#14462a" stroke-width="2.5"/>
+      <!-- брюхо -->
+      <path d="M40 66 Q62 74 90 66" fill="none" stroke="#c9f5b8" stroke-width="3" stroke-linecap="round"/>
+      <!-- полоски -->
+      <path d="M52 40 l-3 8 M64 40 l-3 8 M76 42 l-3 7" stroke="#14462a" stroke-width="2" stroke-linecap="round"/>
+      <!-- лапки -->
+      <rect x="44" y="66" width="10" height="12" rx="4" fill="#2a8c4a" stroke="#14462a" stroke-width="2"/>
+      <rect x="72" y="66" width="10" height="12" rx="4" fill="#2a8c4a" stroke="#14462a" stroke-width="2"/>
+      <!-- глаз -->
+      <circle cx="86" cy="44" r="7" fill="#ffe14d" stroke="#14462a" stroke-width="2"/>
+      <circle cx="87" cy="44" r="3.2" fill="#111"/>
+      <!-- пасть и зубы -->
+      <path d="M92 54 Q106 56 106 60 Q98 64 90 60 Z" fill="#8c2a2a" stroke="#14462a" stroke-width="2"/>
+      <path d="M96 56 l3 5 l3 -5 M102 56 l3 5 l3 -5" fill="#fff" stroke="#14462a" stroke-width="1"/>
+    </svg>`
+  }
+];
+const BRAIN_LIFETIME = 4000; // сколько секунд висит, пока не поймали
+const BRAIN_REWARD = 1000;
+let currentBrain = null;
+
+function spawnBrain() {
+  if (currentBrain) currentBrain.remove();
+
+  const pick = BRAINROTS[Math.floor(Math.random() * BRAINROTS.length)];
+  const el = document.createElement('div');
+  el.className = 'brain';
+  el.innerHTML = `<div class="b-emoji">${pick.svg}</div><div class="b-name">${pick.name}</div>`;
+  // Появляется в видимой части экрана, не у самого края
+  el.style.left = (10 + Math.random() * 70) + 'vw';
+  el.style.top = (20 + Math.random() * 50) + 'vh';
+
+  el.onclick = (e) => {
+    e.stopPropagation();
+    earn(BRAIN_REWARD);
+    $('msg').textContent = `Поймал: ${pick.name}! +${BRAIN_REWARD}`;
+    el.remove();
+    if (currentBrain === el) currentBrain = null;
+    update();
+  };
+
+  document.body.appendChild(el);
+  currentBrain = el;
+
+  // Если не поймали — исчезает
+  setTimeout(() => {
+    if (currentBrain === el) currentBrain = null;
+    el.remove();
+  }, BRAIN_LIFETIME);
+}
+
+setInterval(spawnBrain, 10000);
+
+// Огромный хомяк: появляется каждую минуту. Не тапнул за 5 секунд — забирает все очки
+const HAMSTER_WAIT = 5000;
+let hamsterEl = null;
+
+function spawnHamster() {
+  if (hamsterEl) return;
+  const el = document.createElement('div');
+  el.id = 'hamster';
+  el.innerHTML = `
+    <svg viewBox="0 0 120 120" width="180" height="180" aria-hidden="true">
+      <circle cx="28" cy="36" r="14" fill="#f2b880" stroke="#7a4a1e" stroke-width="3"/>
+      <circle cx="92" cy="36" r="14" fill="#f2b880" stroke="#7a4a1e" stroke-width="3"/>
+      <circle cx="28" cy="36" r="7" fill="#f7a7a7"/>
+      <circle cx="92" cy="36" r="7" fill="#f7a7a7"/>
+      <circle cx="60" cy="66" r="44" fill="#f2b880" stroke="#7a4a1e" stroke-width="3"/>
+      <circle cx="40" cy="62" r="10" fill="#f9c99a"/>
+      <circle cx="80" cy="62" r="10" fill="#f9c99a"/>
+      <ellipse cx="60" cy="82" rx="24" ry="16" fill="#fde2bd"/>
+      <circle cx="46" cy="52" r="5" fill="#111"/>
+      <circle cx="74" cy="52" r="5" fill="#111"/>
+      <circle cx="47.5" cy="50.5" r="1.6" fill="#fff"/>
+      <circle cx="75.5" cy="50.5" r="1.6" fill="#fff"/>
+      <ellipse cx="60" cy="64" rx="4" ry="3" fill="#e0607a"/>
+      <rect x="56" y="70" width="4" height="8" rx="1" fill="#fff" stroke="#7a4a1e" stroke-width="1"/>
+      <rect x="61" y="70" width="4" height="8" rx="1" fill="#fff" stroke="#7a4a1e" stroke-width="1"/>
+      <path d="M30 70 L14 66 M30 76 L14 78 M90 70 L106 66 M90 76 L106 78" stroke="#7a4a1e" stroke-width="2" stroke-linecap="round"/>
+    </svg>
+    <div class="h-text">Тапни хомяка, иначе он заберёт все очки!</div>
+    <div class="h-timer" style="animation-duration:${HAMSTER_WAIT}ms"></div>`;
+
+  el.onclick = () => {
+    el.remove();
+    hamsterEl = null;
+    $('msg').textContent = 'Хомяк убежал, очки целы!';
+    update();
+  };
+
+  document.body.appendChild(el);
+  hamsterEl = el;
+
+  setTimeout(() => {
+    if (hamsterEl !== el) return;
+    el.remove();
+    hamsterEl = null;
+    const lost = Math.floor(score);
+    score = 0;
+    $('msg').textContent = lost > 0
+      ? `Хомяк украл ${fmt(lost)} очков!`
+      : 'Хомяк ничего не нашёл, очков не было';
+    update();
+    refreshShop();
+  }, HAMSTER_WAIT);
+}
+
+setInterval(spawnHamster, 60000);
+
+// Общий тикер: пассивный доход и автокликер
+setInterval(() => {
+  if (perSec > 0) earn(perSec / 10);
+
+  if (autoOwned) {
+    autoAcc += 0.1;
+    if (autoAcc >= autoInterval()) {
+      autoAcc = 0;
+      earn(clickPower());
+      $('fruit').animate(
+        [{ transform: 'scale(1.12)' }, { transform: 'scale(1)' }],
+        { duration: 200 }
+      );
+    }
+  }
+
+  update();
+  if ($('shopModal').style.display === 'flex') refreshShop();
+}, 100);
+
+update();
+</script>
+</body>
+</html>
